@@ -13,7 +13,7 @@ Das Profil steht in `config.json` und lässt sich auch auf der Seite unter Einst
 
 ## Wie die Seite aktuell bleibt
 
-- Der Spielstand wird bei jedem Öffnen neu geladen. Er ist so frisch wie dein letzter Upload in Toolbox.
+- Der Spielstand kommt über „Copy raw data“ aus Toolbox und „Aus Zwischenablage laden“ auf dieser Seite. Er bleibt im Browser gespeichert. Der direkte Abruf wird höchstens einmal am Tag versucht, weil Toolbox ihn für fremde Seiten derzeit ablehnt.
 - Alle 6 Stunden holt GitHub die neueste Toolbox, testet sie mit zehn Profilen und baut die Seite neu. Besteht sie den Test nicht, bleibt die letzte gute Version (`toolbox-stand.txt`).
 - GitHub schaltet Zeitpläne ab, wenn in einem Repository 60 Tage nichts passiert. Dann unter Actions wieder einschalten.
 

@@ -35,7 +35,6 @@ jobs:
           fi
           echo "commit=$(git -C toolbox rev-parse HEAD)" >> "$GITHUB_OUTPUT"
       - run: node scripts/build.mjs
-      - run: node scripts/profil.mjs
       - uses: actions/upload-pages-artifact@v3
         with: { path: dist }
   online:

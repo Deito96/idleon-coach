@@ -37,6 +37,8 @@ const detail = (s) => {
   ${s.how.length ? s.checks ? `<ul class="checks">${s.how.map((h, i) => `<li><label><input type="checkbox" data-check="${i}" ${ch.includes(h.split(' (')[0]) ? 'checked' : ''}><span>${esc(h)}</span></label></li>`).join('')}</ul>` : `<ul class="how">${s.how.map((h) => { const i = h.indexOf(': '); return `<li>${i > 0 && i < 46 ? `<b>${esc(h.slice(0, i))}</b>${esc(h.slice(i))}` : esc(h)}</li>`; }).join('')}</ul>` : ''}
   <div class="acts"><button class="gold" data-do="done">${isDone(s) ? 'Doch nicht erledigt' : 'Erledigt'}</button><button data-do="pin">${S.pins.includes(s.id) ? 'Nicht mehr anheften' : 'Anheften'}</button><button data-do="hide">Ausblenden</button>${s.page ? `<a href="${TOOLBOX}${s.page}?profile=${encodeURIComponent(S.profil)}" target="_blank" rel="noopener">In Toolbox öffnen</a>` : ''}</div></article>`;
 };
+const holen = () => `<section class="holen"><h1>${S.d ? 'Neuen Spielstand holen' : 'Spielstand aus Toolbox holen'}</h1><p class="lead">Toolbox gibt deine Daten nicht direkt an andere Seiten weiter. Du kopierst sie dort mit einem Tipp, danach merkt sich diese Seite deinen Stand.</p>
+  <ol><li><a class="btn" href="${TOOLBOX}/account/misc/general" target="_blank" rel="noopener">Toolbox öffnen</a><span>Oben rechts das Menü öffnen und „Copy raw data“ wählen.</span></li><li><button class="gold" data-clip>Aus Zwischenablage laden</button><span>Zurück hierher und einmal drücken. Fragt der Browser nach, erlaube das Einfügen.</span></li></ol></section>`;
 const vSchritte = () => {
   const L = rows(); const open = L.filter((s) => !isDone(s)); if (!L.some((s) => s.id === S.sel)) S.sel = matchMedia('(min-width:900px)').matches ? open[0]?.id ?? null : null;
   const cur = L.find((s) => s.id === S.sel); const cnt = {}; S.d.steps.filter((s) => matches(s, true)).forEach((s) => { cnt[s.cat] = (cnt[s.cat] ?? 0) + 1; });
@@ -67,7 +69,7 @@ const vDaten = async () => {
 };
 const vMehr = () => `<h1>Einstellungen</h1><div class="set">
   <section><h2>Profil</h2><form id="pf"><label for="pn">Name deines öffentlichen Toolbox-Profils</label><div class="row"><input id="pn" value="${esc(S.profil)}" autocomplete="off"><button class="gold">Profil laden</button></div></form></section>
-  <section><h2>Daten von Hand laden</h2><p>Falls das Profil nicht erreichbar ist: in Toolbox im Account-Menü „Copy raw data“ wählen und hier einfügen.</p><textarea id="raw" rows="3" aria-label="Toolbox-Rohdaten"></textarea><div class="row"><button data-raw>Eingefügte Daten auswerten</button><label class="file">Datei wählen<input type="file" id="file" accept=".json,.txt"></label></div></section>
+  <section><h2>Daten von Hand laden</h2><p>Falls „Aus Zwischenablage laden“ nicht geht: „Copy raw data“ aus Toolbox hier einfügen.</p><textarea id="raw" rows="3" aria-label="Toolbox-Rohdaten"></textarea><div class="row"><button data-raw>Eingefügte Daten auswerten</button><label class="file">Datei wählen<input type="file" id="file" accept=".json,.txt"></label></div></section>
   <section><h2>Ausgeblendete Schritte</h2>${S.hide.length ? `<p>${S.hide.length} ausgeblendet.</p><button data-unhide>Alle wieder anzeigen</button>` : '<p>Keine.</p>'}</section>
   <section><h2>Darstellung</h2><div class="seg" role="group">${[['', 'Wie das Gerät'], ['light', 'Hell'], ['dark', 'Dunkel']].map(([v, l]) => `<button data-theme-set="${v}" aria-pressed="${mem.get('theme', '') === v}">${l}</button>`).join('')}</div></section>
   <section><h2>Stand</h2><p>Toolbox-Version ${esc(INFO.toolbox)} vom ${INFO.toolboxDatum ? new Date(INFO.toolboxDatum).toLocaleDateString('de-AT') : '–'}. Diese Seite wurde am ${new Date(INFO.gebaut).toLocaleString('de-AT')} gebaut.</p>${S.d?.errors.length ? `<p>Diese Regeln sind mit deinem Spielstand ausgefallen: ${esc(S.d.errors.map((e) => `${e[0]} (${e[1]})`).join(', '))}. Alles andere läuft.</p>` : '<p>Alle Regeln laufen mit deinem Spielstand.</p>'}<p>Der Nutzen von 1 bis 10 ist eine Einschätzung in den Regeln. Werte, Fehlstände und Hebel sind aus deinem Spielstand gerechnet. Zeiten sind geschätzt.</p></section>
@@ -77,24 +79,26 @@ const TABS = [['schritte', 'Nächste Schritte'], ['bereiche', 'Bereiche'], ['wer
 let turn = 0;
 const draw = async (keep) => {
   const me = ++turn; if (!TABS.some(([k]) => k === S.tab)) S.tab = 'schritte';
-  const src = { live: '', kopie: ', Kopie von GitHub', browser: ', letzter Stand aus diesem Browser', hand: ', von Hand geladen' }[S.src] ?? '';
-  $('#head').innerHTML = `<div class="who"><strong>${esc(S.d ? S.src === 'hand' ? S.d.account.name : S.profil : 'IdleOn Coach')}</strong><span>${S.busy ? 'Lade Profil …' : S.d ? `Spielstand ${ago(S.d.lastUpdated)}${src}` : ''}</span></div><button data-reload ${S.busy ? 'disabled' : ''}>Neu laden</button>`;
+  const src = { live: '', browser: '', hand: '' }[S.src] ?? '';
+  $('#head').innerHTML = `<div class="who"><strong>${esc(S.d ? S.d.account.name : 'IdleOn Coach')}</strong><span>${S.busy ? 'Lade Profil …' : S.d ? `Spielstand ${ago(S.d.lastUpdated)}${src}` : ''}</span></div>${S.d ? `<button data-holen ${S.busy ? 'disabled' : ''}>Neuen Stand holen</button>` : ''}`;
   $('#tabs').innerHTML = TABS.map(([k, l]) => `<a href="#${k}" ${S.tab === k ? 'aria-current="page"' : ''}>${l}</a>`).join('');
   const f = document.activeElement?.id; const pos = document.activeElement?.selectionStart;
   let h = S.err ? `<p class="err" role="alert">${esc(S.err)}</p>` : '';
-  if (S.d && !S.busy && !S.err && Date.now() - S.d.lastUpdated > 864e5 * 2) h += '<p class="note">Dein Spielstand ist älter als zwei Tage. Öffne Toolbox einmal und lade dein Profil dort hoch, dann hier neu laden.</p>';
-  if (S.tab === 'mehr') h += vMehr(); else if (!S.d) h += S.busy ? '<p class="lead load">Dein Profil wird geladen und durchgerechnet. Das dauert ein paar Sekunden.</p>' : '<p>Lade ein Profil unter <a href="#mehr">Einstellungen</a>.</p>'; else h += S.tab === 'bereiche' ? vBereiche() : S.tab === 'werte' ? vWerte() : S.tab === 'daten' ? await vDaten() : vSchritte();
+  if (S.holen && S.d) h += holen();
+  if (S.d && !S.busy && !S.err && !S.holen && Date.now() - S.d.lastUpdated > 864e5 * 2) h += '<p class="note">Dein Spielstand ist älter als zwei Tage. Mit „Neuen Stand holen“ bekommst du wieder aktuelle Empfehlungen.</p>';
+  if (S.tab === 'mehr') h += vMehr(); else if (!S.d) h += S.busy ? '<p class="lead load">Dein Profil wird geladen und durchgerechnet. Das dauert ein paar Sekunden.</p>' : holen(); else h += S.tab === 'bereiche' ? vBereiche() : S.tab === 'werte' ? vWerte() : S.tab === 'daten' ? await vDaten() : vSchritte();
   if (me !== turn) return; $('#main').innerHTML = h;
   if (f && $(`#${f}`) && /^d?q$/.test(f)) { const e = $(`#${f}`); e.focus(); try { e.setSelectionRange(pos, pos); } catch { /* egal */ } }
   if (!keep) scrollTo(0, 0);
 };
 const use = async (txt, src) => { S.d = await ask('analyse', txt); S.src = src; S.err = ''; const H = mem.get(`verlauf.${S.profil}`, []).filter((h) => h.t !== S.d.lastUpdated); H.push({ t: S.d.lastUpdated, v: Object.fromEntries(S.d.stats.map((s) => [s.id, s.value])) }); mem.set(`verlauf.${S.profil}`, H.sort((a, b) => a.t - b.t).slice(-90)); };
-const reload = async () => { if (S.busy) return; S.busy = true; S.err = ''; draw(true); try { const r = await load(S.profil); await use(r.txt, r.src); } catch (e) { S.err = e.message; } S.busy = false; draw(true); };
-const byHand = async (txt) => { S.busy = true; draw(true); try { await use(txt, 'hand'); save(S.profil, txt); S.tab = 'schritte'; location.hash = 'schritte'; } catch (e) { S.err = `Diese Daten lassen sich nicht lesen: ${e.message}`; } S.busy = false; draw(); };
+const reload = async () => { if (S.busy) return; S.busy = true; S.err = ''; draw(true); try { const r = await load(S.profil); if (r) await use(r.txt, r.src); } catch (e) { S.err = e.message; } S.busy = false; draw(true); };
+const byHand = async (txt) => { S.busy = true; draw(true); try { await use(txt, 'hand'); save(S.profil, txt); S.holen = false; S.tab = 'schritte'; location.hash = 'schritte'; } catch (e) { S.err = /JSON|token/i.test(e.message) ? 'In der Zwischenablage liegen keine Toolbox-Daten. Wähle in Toolbox zuerst „Copy raw data“ und versuche es noch einmal.' : `Diese Daten lassen sich nicht lesen: ${e.message}`; } S.busy = false; draw(); };
 const step = () => S.d.steps.find((s) => s.id === S.sel);
 document.addEventListener('click', (e) => {
   const b = e.target.closest('button'); if (!b) return; const D = b.dataset;
-  if ('reload' in D) return reload();
+  if ('holen' in D) { S.holen = !S.holen; S.err = ''; return draw(); }
+  if ('clip' in D) { navigator.clipboard.readText().then(byHand, () => { S.err = 'Der Browser hat das Einfügen nicht erlaubt. Füge die Daten unter Einstellungen von Hand ein.'; draw(); }); return; }
   if (D.zeit) { S.zeit = D.zeit === 'afk' ? 'afk' : +D.zeit; mem.set('zeit', S.zeit); S.sel = null; return draw(true); }
   if (D.geld) { S.p2w = D.geld === '1'; S.sel = null; return draw(true); }
   if ('cat' in D) { if (!D.cat) S.cats.clear(); else if (S.cats.has(D.cat)) S.cats.delete(D.cat); else S.cats.add(D.cat); mem.set('cats', [...S.cats]); S.sel = null; return draw(true); }
