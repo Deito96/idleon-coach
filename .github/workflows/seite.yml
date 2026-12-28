@@ -12,6 +12,7 @@ permissions:
 jobs:
   bauen:
     runs-on: ubuntu-latest
+    timeout-minutes: 12
     outputs:
       commit: ${{ steps.kern.outputs.commit }}
     steps:
@@ -22,10 +23,11 @@ jobs:
       - run: npm ci --ignore-scripts
       - name: Neueste Toolbox holen und testen
         id: kern
+        timeout-minutes: 8
         run: |
-          pruefen() { node scripts/toolbox.mjs && node scripts/build.mjs test && node scripts/test.mjs; }
-          git clone --depth 1 https://github.com/Morta1/IdleonToolbox toolbox
-          if ! pruefen; then
+          pruefen() { timeout 120 node scripts/toolbox.mjs && node scripts/build.mjs test && timeout 90 node scripts/test.mjs; }
+          timeout 60 git clone --depth 1 https://github.com/Morta1/IdleonToolbox toolbox || true
+          if [ ! -d toolbox/parsers ] || ! pruefen; then
             gut=$(cat toolbox-stand.txt)
             echo "::warning::Die neueste Toolbox passt noch nicht. Es bleibt bei $gut."
             rm -rf toolbox && git init -q toolbox
