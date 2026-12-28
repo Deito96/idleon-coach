@@ -1,0 +1,63 @@
+name: Seite bauen
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '23 */6 * * *'
+  workflow_dispatch:
+concurrency:
+  group: pages
+permissions:
+  contents: read
+jobs:
+  bauen:
+    runs-on: ubuntu-latest
+    outputs:
+      commit: ${{ steps.kern.outputs.commit }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci --ignore-scripts
+      - name: Neueste Toolbox holen und testen
+        id: kern
+        run: |
+          pruefen() { node scripts/toolbox.mjs && node scripts/build.mjs test && node scripts/test.mjs; }
+          git clone --depth 1 https://github.com/Morta1/IdleonToolbox toolbox
+          if ! pruefen; then
+            gut=$(cat toolbox-stand.txt)
+            echo "::warning::Die neueste Toolbox passt noch nicht. Es bleibt bei $gut."
+            rm -rf toolbox && git init -q toolbox
+            git -C toolbox fetch -q --depth 1 https://github.com/Morta1/IdleonToolbox "$gut"
+            git -C toolbox checkout -q FETCH_HEAD
+            pruefen
+          fi
+          echo "commit=$(git -C toolbox rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - run: node scripts/build.mjs
+      - run: node scripts/profil.mjs
+      - uses: actions/upload-pages-artifact@v3
+        with: { path: dist }
+  online:
+    needs: bauen
+    runs-on: ubuntu-latest
+    permissions: { pages: write, id-token: write }
+    environment:
+      name: github-pages
+      url: ${{ steps.d.outputs.page_url }}
+    steps:
+      - id: d
+        uses: actions/deploy-pages@v4
+  merken:
+    # Merkt sich die letzte Toolbox-Version, die alle Tests bestanden hat
+    needs: [bauen, online]
+    runs-on: ubuntu-latest
+    permissions: { contents: write }
+    steps:
+      - uses: actions/checkout@v4
+      - env: { COMMIT: '${{ needs.bauen.outputs.commit }}' }
+        run: |
+          [ "$(cat toolbox-stand.txt)" = "$COMMIT" ] && exit 0
+          echo "$COMMIT" > toolbox-stand.txt
+          git config user.name github-actions && git config user.email github-actions@users.noreply.github.com
+          git commit -qam "Toolbox-Stand aktualisiert" && git push

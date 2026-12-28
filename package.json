@@ -1,0 +1,17 @@
+{
+  "name": "idleon-coach",
+  "version": "1.0.0",
+  "description": "Nächste Schritte in IdleOn aus dem Toolbox-Profil",
+  "scripts": {
+    "vorbereiten": "node scripts/toolbox.mjs",
+    "test": "node scripts/build.mjs test && node scripts/test.mjs",
+    "build": "node scripts/build.mjs"
+  },
+  "license": "GPL-3.0-only",
+  "devDependencies": {
+    "@fontsource-variable/baloo-2": "^6.0.1",
+    "@fontsource-variable/figtree": "^6.0.0",
+    "esbuild": "^0.25.10"
+  },
+  "private": true
+}
